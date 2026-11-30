@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup for the video-insights skill. Safe to re-run.
+# One-time setup for the clipjuicer skill. Safe to re-run.
 # Installs only the light dependencies: labeling is done by the host AI, so
 # neither the Anthropic SDK nor Whisper is needed.
 set -uo pipefail

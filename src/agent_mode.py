@@ -4,13 +4,13 @@ When the tool runs as a skill inside an AI assistant, the assistant *is* the
 language model, so calling the Anthropic API again would need a second key and
 would not work in ChatGPT at all. Instead the pipeline is split:
 
-    vil ingest            deterministic: find recordings, import transcripts
-    vil prepare-labels    deterministic: write a labeling prompt per recording
+    clipjuicer ingest            deterministic: find recordings, import transcripts
+    clipjuicer prepare-labels    deterministic: write a labeling prompt per recording
     (assistant)           reads the prompt, writes labels_draft.json
-    vil apply-labels      deterministic: validate + repair → labels.json
-    vil prepare-summaries deterministic: write a summary prompt per label
+    clipjuicer apply-labels      deterministic: validate + repair → labels.json
+    clipjuicer prepare-summaries deterministic: write a summary prompt per label
     (assistant)           writes summaries/<label>.md
-    vil render            deterministic: ffmpeg reels and clips
+    clipjuicer render            deterministic: ffmpeg reels and clips
 
 Prompts reuse the same rules as the API pipeline so both modes behave alike.
 """
@@ -63,7 +63,7 @@ in chronological order, covering the whole recording from 0 to {duration:.1f} se
 - Small gaps and overlaps are repaired automatically; unknown label IDs are
   mapped to the closest valid one. Coverage still matters: label filler too.
 - Clips for labels that go into the output should be tight (usually 10–30 s).
-- When done, run `vil apply-labels --output <output dir> --context <context>`.
+- When done, run `clipjuicer apply-labels --output <output dir> --context <context>`.
 """
 
 
@@ -187,7 +187,7 @@ def build_summary_prompt(
 
 
 def read_inputs_manifest(out: Path) -> dict[str, dict]:
-    """stem → recording entry from `vil ingest`, if it ran."""
+    """stem → recording entry from `clipjuicer ingest`, if it ran."""
     path = out / "inputs.json"
     if not path.exists():
         return {}

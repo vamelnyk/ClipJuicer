@@ -1,6 +1,6 @@
 # Input layouts
 
-`vil ingest` accepts any mix of files, folders (searched 3 levels deep) and
+`clipjuicer ingest` accepts any mix of files, folders (searched 3 levels deep) and
 `.zip` archives (extracted to `<output>/inputs/`). It groups the files into
 recordings as follows.
 
@@ -21,7 +21,7 @@ All files share a `GMT<date>-<time>_` prefix:
 
 All views share one timeline, so labels made from the transcript apply to any of
 them. To cut from another view, pass it to render:
-`vil render … --videos <that view>.mp4` (its stem must match the output folder,
+`clipjuicer render … --videos <that view>.mp4` (its stem must match the output folder,
 or copy `labels.json` into a folder named after it).
 
 The transcript lines look like `Jane Doe: text`. The speaker names are kept and
