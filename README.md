@@ -105,7 +105,7 @@ vil run \
 | `--skip-labeling` | Reuse existing labels |
 | `--skip-reels` | Skip video rendering (produce transcripts and labels only) |
 | `--no-summaries` | Skip summary generation |
-| `--labels` | Only process specific label IDs (e.g. `--labels highlight qa`) |
+| `--labels` | Only process specific label IDs (repeat the flag: `--labels highlight --labels qa`) |
 | `--dry-run` | Print what would be done without executing |
 | `--force` | Ignore cached results and rerun everything |
 | `--export-clips` | Also save every segment as a standalone snippet in `reels/<label>/` |
@@ -159,7 +159,7 @@ Requires existing labels in the output directory.
 
 ```bash
 vil render --output ./output --context context.yaml
-vil render --output ./output --context context.yaml --labels highlight demo
+vil render --output ./output --context context.yaml --labels highlight --labels demo
 
 # Source videos stored elsewhere + one standalone file per snippet
 vil render --output ./output --context context.yaml \
@@ -192,6 +192,55 @@ vil run --videos interview.mp4 --context context.yaml --skip-transcription
 `vil run` also picks up a sidecar transcript automatically when it sits next to
 the video with the same name (`interview.mp4` + `interview.vtt`).
 
+### Meeting downloads (Zoom, Teams, Meet)
+
+Pass a whole download folder or `.zip` to `--videos` (or to `vil ingest`). The
+tool groups its files into one recording per meeting:
+
+- **Zoom cloud** (`GMT…_Recording_1920x1080.mp4`, `…_gallery_….mp4`,
+  `….transcript.vtt`, `….cc.vtt`, `….m4a`, chat). It uses the shared-screen
+  view and the speaker-attributed `.transcript.vtt`. Other views and the
+  closed captions are kept as alternates.
+- **Zoom local** (`video123.mp4`, `audio123.m4a`, `chat.txt` in a dated
+  folder). There is no transcript, so Whisper runs. The folder name becomes the
+  recording name.
+- **Teams / Meet / anything else**. A video and a `.vtt`/`.srt` with a
+  different name are paired when the video is the only one in its folder.
+  `.docx` transcripts are flagged, so download the `.vtt` version instead.
+
+```bash
+vil run --videos ~/Downloads/zoom_0.zip --context "Customer interviews" --preset interview
+```
+
+### `ingest` — Inspect Inputs (no API key)
+
+```bash
+vil ingest ~/Downloads/zoom.zip ./teams-export/ notes.vtt --output ./output
+```
+
+`ingest` imports every transcript and writes `output/inputs.json`, which lists,
+per recording, the chosen video, transcript, audio, chat, alternates, speakers,
+duration and whether it can be rendered. A transcript without a video still gets
+labels and summaries.
+
+### Agent mode: `prepare-labels`, `apply-labels`, `prepare-summaries`
+
+These commands let an AI assistant do the labeling and summarizing itself, with
+no `ANTHROPIC_API_KEY`. The skill uses them (see [Use as an AI Skill](#use-as-an-ai-skill)).
+
+```bash
+vil prepare-labels  --output ./output --context ctx.yaml   # → <stem>/labeling_prompt.md
+# assistant writes <stem>/labels_draft.json
+vil apply-labels    --output ./output --context ctx.yaml   # validate + repair → labels.json
+vil prepare-summaries --output ./output --context ctx.yaml # → summaries/<label>.prompt.md
+# assistant writes summaries/<label>.md
+vil render --output ./output --context ctx.yaml --export-clips
+```
+
+`apply-labels` accepts JSON wrapped in fences and maps unknown label IDs to the
+closest valid one. It assigns stretches the draft left out to the catch-all
+label, so they never stretch a highlight clip.
+
 ### `init-context` — Generate Starter Context
 
 ```bash
@@ -199,6 +248,37 @@ vil init-context --preset conference -o context.yaml
 ```
 
 Available presets: `conference`, `tutorial`, `interview`, `podcast`, `sales-call`, `event`. See [Presets](#presets) for the labels included in each.
+
+## Use as an AI Skill
+
+`skill/video-insights/` is an [Agent Skill](https://agentskills.io), the open
+`SKILL.md` format that Claude, ChatGPT/Codex and many other agents support.
+In skill mode the host assistant does the labeling and summaries itself, so
+neither an API key nor the Anthropic SDK is needed. The bundled CLI does the
+deterministic steps: input discovery, transcript parsing, validation and ffmpeg.
+
+```bash
+python tools/build_skill.py            # → dist/video-insights/ and dist/video-insights.zip
+```
+
+| Where | How to install | What works |
+|-------|----------------|------------|
+| Claude.ai / Claude Desktop | Upload `dist/video-insights.zip` under Settings → Capabilities → Skills (code execution must be on) | Transcript analysis, labels and summaries. Clips only for videos under the 30 MB upload limit |
+| Claude Code | `python tools/build_skill.py --install ~/.claude/skills` (or a project's `.claude/skills/`) | Everything, on local files of any size |
+| ChatGPT / Codex | Add the skill folder or zip as described in OpenAI's skills docs (Codex reads a skills folder such as `~/.codex/skills`) | Same as Claude: the desktop app and CLI see local files |
+| Other agents (Cursor, Gemini CLI, Copilot, …) | Copy `dist/video-insights/` into the agent's skills directory | Depends on the agent's shell and file access |
+
+Things to know:
+
+- **Large videos.** Meeting videos rarely fit chat upload limits. In web chats
+  the skill works from the transcript and returns a clip table plus a `vil render`
+  command for the user to run locally. Local agents render directly.
+- **ffmpeg** must be present to render. `scripts/setup.sh` checks for it and
+  installs the Python dependencies (`click pydantic pyyaml rich pillow`).
+- **No transcript** means Whisper (`pip install faster-whisper`), which is only
+  practical in local agents.
+- The skill's `scripts/vil` runs the bundled sources (`lib/src`) and falls back
+  to an installed `vil`.
 
 ## Providing Context
 
@@ -517,6 +597,7 @@ main.py                       # Fallback entry point (python main.py ...)
 pyproject.toml                # Dependencies and metadata
 src/
   main.py                     # CLI commands and pipeline orchestration
+  agent_mode.py               # Prompts and label validation for skill (agent) mode
   config.py                   # Settings from environment variables
   context.py                  # YAML loading, validation, preset templates
   models.py                   # Pydantic data models
@@ -527,6 +608,12 @@ src/
     labeling.py               # Claude prompt builder and response validator
     summarizer.py             # Per-label summary generation
     renderer.py               # FFmpeg trim and concat for reels
+    bundles.py                # Recording discovery: Zoom/Teams downloads, zips, pairing
+    subtitles.py              # .vtt/.srt transcript import
+    captions.py               # Burned-in headlines and subtitles
+skill/video-insights/         # Agent Skill: SKILL.md, references/, scripts/
+tools/build_skill.py          # Packages the skill with the sources into dist/
+tests/                        # pytest: bundle discovery, agent-mode labels
   utils/
     timestamps.py             # Timestamp formatting helpers
     ffmpeg.py                 # FFmpeg/ffprobe subprocess wrapper

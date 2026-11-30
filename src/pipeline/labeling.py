@@ -8,8 +8,6 @@ from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 
-import anthropic
-
 from src.config import Settings
 from src.context import Context
 from src.models import LabeledSegment, TranscriptSegment
@@ -191,6 +189,8 @@ def _build_transcript_text(segments: list[TranscriptSegment]) -> str:
 
 def _call_claude(system_prompt: str, user_prompt: str, settings: Settings) -> str:
     """Call Claude API with retry on rate limit."""
+    import anthropic  # lazy: agent-driven (skill) mode never calls the API
+
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
     for attempt in range(3):

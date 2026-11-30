@@ -15,7 +15,7 @@ from src.config import Settings, load_settings
 from src.context import Context, load_context, resolve_context, generate_context_yaml, PRESETS
 from src.models import LabeledSegment, TranscriptSegment
 from src.pipeline.subtitles import SUBTITLE_EXTENSIONS
-from src.utils.ffmpeg import check_ffmpeg, get_video_duration
+from src.utils.ffmpeg import FFmpegError, check_ffmpeg, get_video_duration
 from src.utils.files import (
     SUPPORTED_EXTENSIONS,
     cleanup_audio_files,
@@ -195,7 +195,7 @@ def run(
 
     setup_logging(settings.log_level, out)
 
-    video_paths = resolve_video_inputs(videos)
+    video_paths, bundle_transcripts = _resolve_run_inputs(videos, out)
     if not video_paths:
         log_error("No video files found in the provided paths")
         sys.exit(1)
@@ -247,7 +247,7 @@ def run(
         to_whisper: list[Path] = []
         for vp in validated:
             json_path = get_transcript_json_path(out, video_stem(vp))
-            sidecar = _find_sidecar_transcript(vp)
+            sidecar = bundle_transcripts.get(vp.resolve()) or _find_sidecar_transcript(vp)
             if sidecar and (force or not json_path.exists()):
                 log_info(f"{vp.name} — importing {sidecar.name} instead of running Whisper")
                 transcripts[vp.name] = _import_transcript(vp, sidecar, out)
@@ -642,6 +642,243 @@ def import_transcript(video: str, transcript: str, output_dir: str) -> None:
     log_ok(f"{Path(video).name} — imported {len(segments)} segments from {tp.name}")
 
 
+@cli.command()
+@click.argument("inputs", nargs=-1, required=True, type=click.Path(exists=True))
+@click.option("--output", "-o", "output_dir", default="./output", type=click.Path(), help="Output directory")
+@click.option("--force", is_flag=True, help="Re-import transcripts that were already imported")
+def ingest(inputs: tuple[str, ...], output_dir: str, force: bool) -> None:
+    """Find recordings + transcripts in files, folders or .zip downloads.
+
+    Understands Zoom cloud downloads (several camera views, .transcript.vtt,
+    .cc.vtt, audio, chat), local Zoom folders, Teams/Meet exports and plain
+    video + .vtt/.srt pairs. Imports every transcript and writes inputs.json.
+    No API key needed — this is the first step of the agent (skill) workflow.
+    """
+    import json as _json
+
+    from src.pipeline.bundles import discover_recordings
+
+    out = Path(output_dir)
+    settings = load_settings()
+    setup_logging(settings.log_level, out)
+    if not check_ffmpeg():
+        log_warn("ffmpeg/ffprobe not found — durations come from transcripts and reels can't be rendered")
+
+    recordings = discover_recordings(inputs, out / "inputs")
+    if not recordings:
+        log_error("No videos, audio files or transcripts found in the given paths")
+        sys.exit(1)
+
+    entries = []
+    for rec in recordings:
+        entry = rec.to_dict()
+        entry["status"] = "ready"
+        json_path = get_transcript_json_path(out, rec.stem)
+        media = rec.media if check_ffmpeg() else None
+        try:
+            if rec.transcript and (force or not json_path.exists()):
+                segments, duration = _import_transcript(media, rec.transcript, out, stem=rec.stem)
+            elif json_path.exists():
+                from src.pipeline.transcription import load_transcript
+                segments = load_transcript(json_path)
+                duration = get_video_duration(media) if media else segments[-1].end + 1.0
+            else:
+                segments, duration = [], (get_video_duration(media) if media else 0.0)
+                entry["status"] = "needs_transcription"
+        except (ValueError, FFmpegError) as e:
+            log_error(f"{rec.stem} — {e}")
+            entry["status"] = "error"
+            entry["notes"].append(str(e))
+            entries.append(entry)
+            continue
+
+        entry["duration_s"] = round(duration, 1)
+        entry["segments"] = len(segments)
+        entry["speakers"] = sorted({s.speaker for s in segments if s.speaker})
+        entry["can_render"] = rec.video is not None
+        entries.append(entry)
+
+        what = rec.video.name if rec.video else (rec.audio.name if rec.audio else "no media")
+        tx = rec.transcript.name if rec.transcript else "no transcript"
+        log_ok(f"{rec.stem} [{rec.source}] — {what} + {tx}")
+        for note in rec.notes:
+            log_info(f"  {note}")
+        if entry["speakers"]:
+            log_info(f"  speakers: {', '.join(entry['speakers'])}")
+
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "inputs.json").write_text(_json.dumps({"recordings": entries}, indent=2, ensure_ascii=False))
+    log_ok(f"Wrote {out / 'inputs.json'} ({len(entries)} recording(s))")
+    pending = [e for e in entries if e["status"] == "needs_transcription"]
+    if pending:
+        log_warn(
+            f"{len(pending)} recording(s) have no transcript. Run Whisper on them with "
+            f"`vil transcribe --videos <video> --output {out}` (needs faster-whisper), "
+            "or export the transcript from the meeting tool."
+        )
+
+
+@cli.command("prepare-labels")
+@click.option("--output", "-o", "output_dir", required=True, type=click.Path(exists=True))
+@click.option("--context", "-c", "context_input", required=True, help="Context: YAML file, markdown file, or inline text")
+@click.option("--preset", type=click.Choice(list(PRESETS.keys())), default=None, help="Label preset (required when context is text/markdown)")
+@click.option("--videos", "-v", multiple=True, type=click.Path(), help="Source videos (used for exact durations)")
+def prepare_labels(output_dir: str, context_input: str, preset: str | None, videos: tuple[str, ...]) -> None:
+    """Write a labeling prompt per recording for the host AI (no API key).
+
+    The assistant reads <stem>/labeling_prompt.md and writes
+    <stem>/labels_draft.json; then run `vil apply-labels`.
+    """
+    from src.agent_mode import LABELING_PROMPT, LABELS_DRAFT, build_labeling_prompt
+    from src.pipeline.transcription import load_transcript
+
+    out = Path(output_dir)
+    ctx = _load_context_or_exit(context_input, preset)
+    written = []
+    for stem_dir in _stem_dirs(out):
+        json_path = stem_dir / "transcript.json"
+        if not json_path.exists():
+            continue
+        segments = load_transcript(json_path)
+        if not segments:
+            continue
+        name, duration = _source_name_and_duration(stem_dir.name, out, videos, segments)
+        for seg in segments:
+            seg.text = ctx.apply_corrections(seg.text)
+        prompt = build_labeling_prompt(segments, name, duration, ctx, stem_dir / LABELS_DRAFT)
+        (stem_dir / LABELING_PROMPT).write_text(prompt, encoding="utf-8")
+        written.append((stem_dir / LABELING_PROMPT, len(prompt)))
+
+    if not written:
+        log_error(f"No transcripts in {out} — run `vil ingest` first")
+        sys.exit(1)
+    for path, size in written:
+        click.echo(f"{path}\t~{size // 4:,} tokens")
+
+
+@cli.command("apply-labels")
+@click.option("--output", "-o", "output_dir", required=True, type=click.Path(exists=True))
+@click.option("--context", "-c", "context_input", required=True, help="Context: YAML file, markdown file, or inline text")
+@click.option("--preset", type=click.Choice(list(PRESETS.keys())), default=None, help="Label preset (required when context is text/markdown)")
+@click.option("--videos", "-v", multiple=True, type=click.Path(), help="Source videos (used for exact durations)")
+def apply_labels(output_dir: str, context_input: str, preset: str | None, videos: tuple[str, ...]) -> None:
+    """Validate the host AI's labels_draft.json files and write labels.json."""
+    from src.agent_mode import LABELS_DRAFT, apply_agent_labels
+    from src.pipeline.labeling import write_labels_json
+    from src.pipeline.transcription import load_transcript
+    from src.utils.timestamps import format_timestamp
+
+    out = Path(output_dir)
+    settings = load_settings()
+    setup_logging(settings.log_level, out)
+    ctx = _load_context_or_exit(context_input, preset)
+
+    applied = failed = 0
+    for stem_dir in _stem_dirs(out):
+        draft = stem_dir / LABELS_DRAFT
+        json_path = stem_dir / "transcript.json"
+        if not draft.exists() or not json_path.exists():
+            continue
+        segments = load_transcript(json_path)
+        for seg in segments:
+            seg.text = ctx.apply_corrections(seg.text)
+        name, duration = _source_name_and_duration(stem_dir.name, out, videos, segments)
+        try:
+            labeled = apply_agent_labels(draft.read_text(encoding="utf-8"), segments, name, duration, ctx)
+        except ValueError as e:
+            log_error(str(e))
+            failed += 1
+            continue
+        write_labels_json(labeled, name, duration, get_labels_path(out, stem_dir.name))
+        applied += 1
+        log_ok(f"{stem_dir.name} — {len(labeled)} segments → labels.json")
+        output_ids = {l.id for l in ctx.output_labels()}
+        for seg in labeled:
+            if seg.label_id in output_ids:
+                click.echo(
+                    f"  {seg.label_id:12s} {format_timestamp(seg.start)}–{format_timestamp(seg.end)} "
+                    f"({seg.duration:4.0f}s)  {seg.title or seg.reason}"
+                )
+
+    if not applied and not failed:
+        log_error(f"No {LABELS_DRAFT} files found in {out} — run `vil prepare-labels` and label first")
+        sys.exit(1)
+    if failed:
+        sys.exit(1)
+
+
+@cli.command("prepare-summaries")
+@click.option("--output", "-o", "output_dir", required=True, type=click.Path(exists=True))
+@click.option("--context", "-c", "context_input", required=True, help="Context: YAML file, markdown file, or inline text")
+@click.option("--preset", type=click.Choice(list(PRESETS.keys())), default=None, help="Label preset (required when context is text/markdown)")
+@click.option("--labels", multiple=True, help="Only these label IDs")
+def prepare_summaries(output_dir: str, context_input: str, preset: str | None, labels: tuple[str, ...]) -> None:
+    """Write a summary prompt per label for the host AI (no API key).
+
+    The assistant reads summaries/<label>.prompt.md and writes summaries/<label>.md.
+    """
+    from src.agent_mode import build_summary_prompt
+    from src.pipeline.labeling import load_labels
+
+    out = Path(output_dir)
+    ctx = _load_context_or_exit(context_input, preset)
+
+    by_video: dict[str, list[LabeledSegment]] = {}
+    for stem_dir in _stem_dirs(out):
+        if (stem_dir / "labels.json").exists():
+            by_video[stem_dir.name] = load_labels(stem_dir / "labels.json")
+    if not by_video:
+        log_error(f"No labels.json in {out} — run `vil apply-labels` first")
+        sys.exit(1)
+
+    for lbl in ctx.output_labels():
+        if labels and lbl.id not in labels:
+            continue
+        segs = {v: [s for s in ss if s.label_id == lbl.id] for v, ss in by_video.items()}
+        segs = {v: ss for v, ss in segs.items() if ss}
+        if not segs:
+            continue
+        summary_path = get_summary_path(out, lbl.id)
+        prompt_path = summary_path.with_suffix(".prompt.md")
+        prompt_path.parent.mkdir(parents=True, exist_ok=True)
+        prompt_path.write_text(build_summary_prompt(lbl, segs, ctx, summary_path), encoding="utf-8")
+        click.echo(str(prompt_path))
+
+
+def _load_context_or_exit(context_input: str, preset: str | None) -> Context:
+    try:
+        return resolve_context(context_input, preset=preset)
+    except ValueError as e:
+        log_error(str(e))
+        sys.exit(1)
+
+
+def _stem_dirs(out: Path) -> list[Path]:
+    return [
+        d for d in sorted(out.iterdir())
+        if d.is_dir() and d.name not in ("summaries", "reels", "tmp", "inputs")
+    ]
+
+
+def _source_name_and_duration(
+    stem: str, out: Path, videos: tuple[str, ...], segments: list[TranscriptSegment]
+) -> tuple[str, float]:
+    """Display name and duration: from the video/audio when available, else the transcript."""
+    from src.agent_mode import read_inputs_manifest
+
+    media = _find_source_video(stem, out, videos)
+    if media is None:
+        entry = read_inputs_manifest(out).get(stem, {})
+        media = Path(entry["audio"]) if entry.get("audio") and Path(entry["audio"]).exists() else None
+    if media is not None and check_ffmpeg():
+        try:
+            return media.name, get_video_duration(media)
+        except (FFmpegError, ValueError):
+            pass
+    name = media.name if media else stem
+    return name, (segments[-1].end + 1.0 if segments else 0.0)
+
+
 @cli.command("init-context")
 @click.option("--output", "-o", default="context.yaml", type=click.Path(), help="Output path")
 @click.option(
@@ -668,15 +905,48 @@ def init_context(output: str, preset: str | None) -> None:
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
+def _resolve_run_inputs(inputs: tuple[str, ...], out: Path) -> tuple[list[Path], dict[Path, Path]]:
+    """Videos to process plus transcripts found next to them.
+
+    Folders and .zip files are treated as meeting downloads (Zoom, Teams, …):
+    one primary video per recording, paired with its transcript even when the
+    names differ. Explicit file paths are kept as given so validation can
+    report bad ones.
+    """
+    from src.pipeline.bundles import discover_recordings
+
+    explicit = [Path(i) for i in inputs if not Path(i).is_dir() and Path(i).suffix.lower() != ".zip"]
+    bundled = [i for i in inputs if Path(i).is_dir() or Path(i).suffix.lower() == ".zip"]
+
+    videos: list[Path] = list(explicit)
+    transcripts: dict[Path, Path] = {}
+    for rec in discover_recordings(bundled, out / "inputs") if bundled else []:
+        if rec.video is None:
+            if rec.transcript or rec.audio:
+                log_warn(f"{rec.stem} — no video, skipped by `run` (use `vil ingest` for transcript-only analysis)")
+            continue
+        videos.append(rec.video)
+        if rec.transcript:
+            transcripts[rec.video.resolve()] = rec.transcript
+        for note in rec.notes:
+            log_info(f"{rec.stem} — {note}")
+    return resolve_video_inputs([str(v) for v in videos]), transcripts
+
+
 def _find_source_video(stem: str, out: Path, videos: tuple[str, ...] = ()) -> Path | None:
     """Locate the source video for an output folder stem.
 
-    Looks in the explicit --videos inputs first, then next to the output dir
-    and in the current directory.
+    Looks in the explicit --videos inputs first, then in `inputs.json` written
+    by `vil ingest`, then next to the output dir and in the current directory.
     """
+    from src.agent_mode import read_inputs_manifest
+
     for vp in resolve_video_inputs(videos):
         if video_stem(vp) == stem and vp.exists():
             return vp
+    entry = read_inputs_manifest(out).get(stem)
+    if entry and entry.get("video") and Path(entry["video"]).exists():
+        return Path(entry["video"])
     for ext in sorted(SUPPORTED_EXTENSIONS):
         for candidate in (out.parent / f"{stem}{ext}", Path(f"{stem}{ext}")):
             if candidate.exists():
@@ -713,23 +983,35 @@ def _find_sidecar_transcript(video: Path) -> Path | None:
     return None
 
 
-def _import_transcript(video: Path, transcript: Path, out: Path) -> tuple[list[TranscriptSegment], float]:
-    """Parse a subtitle file and write transcript.json/.txt for the video."""
+def _import_transcript(
+    video: Path | None,
+    transcript: Path,
+    out: Path,
+    stem: str | None = None,
+) -> tuple[list[TranscriptSegment], float]:
+    """Parse a subtitle file and write transcript.json/.txt.
+
+    `video` may be an audio file or None (transcript-only analysis); the
+    duration then comes from the media file or the last cue.
+    """
     from src.pipeline.subtitles import parse_subtitles
     from src.pipeline.transcription import write_transcript_json, write_transcript_txt
     from src.utils.files import get_transcript_txt_path
 
     segments = parse_subtitles(transcript)
-    duration = get_video_duration(video)
-    if segments[-1].end > duration + 5:
+    duration = get_video_duration(video) if video else 0.0
+    if video and segments[-1].end > duration + 5:
         log_warn(
             f"{transcript.name} ends at {segments[-1].end:.0f}s but {video.name} is "
             f"{duration:.0f}s long — is it the right transcript?"
         )
-    stem = video_stem(video)
+    if duration <= 0:
+        duration = segments[-1].end + 1.0
+    stem = stem or video_stem(video or transcript)
+    name = video.name if video else transcript.name
     ensure_video_dir(out, stem)
     write_transcript_json(segments, get_transcript_json_path(out, stem))
-    write_transcript_txt(segments, get_transcript_txt_path(out, stem), video.name, duration)
+    write_transcript_txt(segments, get_transcript_txt_path(out, stem), name, duration)
     return segments, duration
 
 
