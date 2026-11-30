@@ -3,6 +3,32 @@
 Squeeze the juice out of your recordings. ClipJuicer is a command-line tool (and an
 [AI skill](#use-as-an-ai-skill)) that transcribes video files, uses Claude to label transcript segments according to a user-defined taxonomy, generates written summaries per label, and renders one merged video reel per label.
 
+```
+       1h Zoom   Teams dl   transcript
+     ┌──────┐   ┌──────┐   ┌──────┐
+     │ >1h  │   │ >45m │   │ .vtt │
+     │ .mp4 │   │ .zip │   │"...."│
+     └──┬───┘   └──┬───┘   └──┬───┘
+        └──────────┼──────────┘
+                   ▼
+        ╔═════════════════════╗
+        ║   ┌─────────────┐   ║
+        ║   │▓▓▓▓▓▓▓▓▓▓▓▓▓│   ║==o   <- pull lever:
+        ║   │░░ SQUEEZE ░░│   ║         $ clipjuicer run
+        ║   └──────┬──────┘   ║
+        ╚══════════╪══════════╝
+                   │  transcribe → label → summarize → render
+                   ▼
+            ·  drip · drip · drip  ·
+   ┌─────────┐ ┌─────────┐ ┌─────────┐   ┌──────────────┐
+   │≈≈≈≈≈≈≈≈≈│ │≈≈≈≈≈≈≈≈≈│ │≈≈≈≈≈≈≈≈≈│   │ ░▒░▒░▒░▒░▒░▒ │
+   │  clips  │ │summaries│ │  reels  │   │ pulp bin:    │
+   │  *.mp4  │ │  *.md   │ │  *.mp4  │   │  off_topic,  │
+   │ 0:12-42 │ │ quotes! │ │ 1/label │   │  "um, uh..." │
+   └─────────┘ └─────────┘ └─────────┘   └──────────────┘
+      100% fresh-squeezed insight · zero small talk added
+```
+
 ## How It Works
 
 The tool runs a four-stage pipeline:
