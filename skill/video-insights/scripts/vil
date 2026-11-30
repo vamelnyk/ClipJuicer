@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Run the Video Insights CLI: the copy bundled with this skill, else an installed `vil`.
+set -euo pipefail
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PY="${PYTHON:-python3}"
+
+if [ -d "$SKILL_DIR/lib/src" ]; then
+  export PYTHONPATH="$SKILL_DIR/lib${PYTHONPATH:+:$PYTHONPATH}"
+  exec "$PY" -m src.main "$@"
+elif command -v vil >/dev/null 2>&1; then
+  exec vil "$@"
+else
+  echo "video-insights: no bundled source in $SKILL_DIR/lib and no 'vil' on PATH." >&2
+  echo "Build the skill with tools/build_skill.py, or 'pip install -e .' in the repo." >&2
+  exit 1
+fi

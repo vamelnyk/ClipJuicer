@@ -3,8 +3,6 @@
 import logging
 from pathlib import Path
 
-import anthropic
-
 from src.config import Settings
 from src.context import Context, LabelDefinition
 from src.models import LabeledSegment
@@ -49,6 +47,8 @@ def generate_summary(
             "Focus on what the interviewee(s) said — their insights, stories, "
             "and reactions are the most valuable content."
         )
+
+    import anthropic  # lazy: agent-driven (skill) mode never calls the API
 
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
