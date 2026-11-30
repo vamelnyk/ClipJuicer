@@ -1,21 +1,21 @@
 ---
-name: video-insights
-description: Turns meeting, interview, talk or podcast recordings into labeled insights, per-label summaries and short highlight clips or reels. Use when the user shares a video or audio recording and/or its transcript (a Zoom download with .mp4 + .transcript.vtt, a Teams/Meet export, a .vtt/.srt file, or a .zip of these) and asks for highlights, key quotes, themes, research insights, clips, a reel or a summary by topic.
+name: clipjuicer
+description: ClipJuicer squeezes meeting, interview, talk or podcast recordings into labeled insights, per-label summaries and short highlight clips or reels. Use when the user shares a video or audio recording and/or its transcript (a Zoom download with .mp4 + .transcript.vtt, a Teams/Meet export, a .vtt/.srt file, or a .zip of these) and asks for highlights, key quotes, themes, research insights, clips, a reel or a summary by topic.
 compatibility: Needs Python 3.10+ and a shell. Rendering clips also needs ffmpeg/ffprobe. Transcripts can be analysed without either video or ffmpeg.
 metadata:
   version: "0.2.0"
 ---
 
-# Video Insights
+# ClipJuicer
 
 You label every part of one or more recordings with a label taxonomy, write a
 summary per label, and cut the labeled moments into clips and one reel per
-label. The bundled `vil` CLI handles the deterministic steps: discovering files,
+label. The bundled `clipjuicer` CLI handles the deterministic steps: discovering files,
 parsing transcripts, validating labels and running ffmpeg. **You** label and
 summarize. Never ask for an Anthropic/OpenAI API key; you are the model.
 
-All commands below use `scripts/vil` relative to this skill's folder. Run it with
-the skill folder's absolute path, e.g. `bash /path/to/video-insights/scripts/vil ingest …`.
+All commands below use `scripts/clipjuicer` relative to this skill's folder. Run it with
+the skill folder's absolute path, e.g. `bash /path/to/clipjuicer/scripts/clipjuicer ingest …`.
 
 ## 0. Setup (once per environment)
 
@@ -32,19 +32,19 @@ Users often hand over a whole meeting download rather than one file. Pass
 everything they gave you (files, folders or `.zip`) to `ingest`:
 
 ```bash
-bash scripts/vil ingest <file-or-folder-or-zip> [...] --output ./vil-output
+bash scripts/clipjuicer ingest <file-or-folder-or-zip> [...] --output ./clipjuicer-output
 ```
 
 It pairs each video with its transcript even when the names differ, picks the
 best Zoom camera view, and imports the transcript with speaker names. It writes
-`vil-output/inputs.json` and `vil-output/<stem>/transcript.txt`. Read its output
+`clipjuicer-output/inputs.json` and `clipjuicer-output/<stem>/transcript.txt`. Read its output
 and tell the user what was found, especially the `notes`. See
 [references/inputs.md](references/inputs.md) for the Zoom/Teams/Meet layouts.
 
 - **Transcript present.** Use it; it has real speaker names.
 - **Video only, no transcript.** Transcription needs Whisper (`pip install faster-whisper`,
   slow on CPU). On a local machine, offer to run
-  `bash scripts/vil transcribe --videos <video> --output ./vil-output`. In a chat sandbox,
+  `bash scripts/clipjuicer transcribe --videos <video> --output ./clipjuicer-output`. In a chat sandbox,
   ask the user for the meeting tool's transcript export instead.
 - **Transcript only, no video.** Do the analysis and summaries, and list clip timestamps instead of rendering.
 - **Video too big to upload.** Chat apps cap uploads (Claude.ai: 30 MB per file),
@@ -58,7 +58,7 @@ them, unless they already said. Then pick one of:
 
 - An inline description plus a preset: `--context "Customer interviews about onboarding" --preset interview`
 - A YAML file with custom labels and speakers. Generate one with
-  `bash scripts/vil init-context --preset interview -o ./vil-output/context.yaml`, then edit it.
+  `bash scripts/clipjuicer init-context --preset interview -o ./clipjuicer-output/context.yaml`, then edit it.
 
 Presets: `conference`, `tutorial`, `interview`, `podcast`, `sales-call`, `event`.
 Use speaker names from `ingest` output in the YAML `speakers` list, and set
@@ -70,16 +70,16 @@ Use the same `--context` (and `--preset`) for every later step.
 ## 3. Label
 
 ```bash
-bash scripts/vil prepare-labels --output ./vil-output --context <ctx> [--preset <p>]
+bash scripts/clipjuicer prepare-labels --output ./clipjuicer-output --context <ctx> [--preset <p>]
 ```
 
-For each recording, read `vil-output/<stem>/labeling_prompt.md`. It holds the
+For each recording, read `clipjuicer-output/<stem>/labeling_prompt.md`. It holds the
 rules, the label taxonomy and the transcript with `[start–end]` seconds. Follow
-it and write the JSON array to `vil-output/<stem>/labels_draft.json`. Long
+it and write the JSON array to `clipjuicer-output/<stem>/labels_draft.json`. Long
 transcripts: work through them in parts, but write a single array per recording.
 
 ```bash
-bash scripts/vil apply-labels --output ./vil-output --context <ctx> [--preset <p>]
+bash scripts/clipjuicer apply-labels --output ./clipjuicer-output --context <ctx> [--preset <p>]
 ```
 
 This validates, repairs gaps and overlaps, and writes `labels.json`, printing
@@ -88,7 +88,7 @@ every output clip. If it reports an error, fix the draft and run it again.
 ## 4. Summarize
 
 ```bash
-bash scripts/vil prepare-summaries --output ./vil-output --context <ctx> [--preset <p>]
+bash scripts/clipjuicer prepare-summaries --output ./clipjuicer-output --context <ctx> [--preset <p>]
 ```
 
 For each printed `summaries/<label>.prompt.md`, write the summary it asks for to
@@ -97,7 +97,7 @@ For each printed `summaries/<label>.prompt.md`, write the summary it asks for to
 ## 5. Render clips and reels (needs the video + ffmpeg)
 
 ```bash
-bash scripts/vil render --output ./vil-output --context <ctx> [--preset <p>] --export-clips [--captions]
+bash scripts/clipjuicer render --output ./clipjuicer-output --context <ctx> [--preset <p>] --export-clips [--captions]
 ```
 
 - `--export-clips`: one file per moment in `reels/<label>/`, in addition to the reel `reels/<label>.mp4`.
@@ -115,12 +115,12 @@ Report back in this order:
 3. Links or paths to `summaries/*.md`, `reels/*.mp4` and `reels/<label>/` clips.
 
 Without rendering, give a clip table and this command for the user to run locally:
-`vil render --output <dir> --context <ctx> --videos <their video> --export-clips`.
+`clipjuicer render --output <dir> --context <ctx> --videos <their video> --export-clips`.
 
 ## Running on the user's machine instead
 
 In a local agent (Claude Code, Codex CLI, Cursor, Gemini CLI, …) with the repo
-installed (`pip install -e .`), `vil` is on PATH and `scripts/vil` uses it
-automatically. With an `ANTHROPIC_API_KEY` set, `vil run --videos <folder> --context <ctx>`
+installed (`pip install -e .`), `clipjuicer` is on PATH and `scripts/clipjuicer` uses it
+automatically. With an `ANTHROPIC_API_KEY` set, `clipjuicer run --videos <folder> --context <ctx>`
 does everything in one go. Prefer the step-by-step flow above when the user
 wants to review the labels before rendering.

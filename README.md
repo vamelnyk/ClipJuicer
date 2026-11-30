@@ -1,6 +1,7 @@
-# Video Insights Labeling
+# ClipJuicer
 
-A command-line tool that transcribes video files, uses Claude to label transcript segments according to a user-defined taxonomy, generates written summaries per label, and renders one merged video reel per label.
+Squeeze the juice out of your recordings. ClipJuicer is a command-line tool (and an
+[AI skill](#use-as-an-ai-skill)) that transcribes video files, uses Claude to label transcript segments according to a user-defined taxonomy, generates written summaries per label, and renders one merged video reel per label.
 
 ## How It Works
 
@@ -49,11 +50,12 @@ git clone <repo-url> && cd VideoInsightsLabeling
 python3.12 -m venv .venv
 source .venv/bin/activate
 
-# Install the package (registers the `vil` command)
+# Install the package (registers `clipjuicer`, the short alias `cj`,
+# and `vil`, the old name, kept for existing scripts)
 pip install -e .
 
 # Verify
-vil --version
+clipjuicer --version
 ffmpeg -version
 ```
 
@@ -67,18 +69,18 @@ export ANTHROPIC_API_KEY=sk-ant-...
 
 ```bash
 # Option A: Quick start with inline text + preset labels
-vil run --videos talk1.mp4 talk2.mp4 \
+clipjuicer run --videos talk1.mp4 talk2.mp4 \
   --context "Conference talks about AI tooling and platform engineering" \
   --preset conference
 
 # Option B: Point to a markdown file with detailed notes
-vil run --videos talk1.mp4 talk2.mp4 \
+clipjuicer run --videos talk1.mp4 talk2.mp4 \
   --context notes.md --preset conference
 
 # Option C: Full control with a YAML context file
-vil init-context --preset conference -o context.yaml
+clipjuicer init-context --preset conference -o context.yaml
 # Edit context.yaml to customize labels, then:
-vil run --videos talk1.mp4 talk2.mp4 --context context.yaml
+clipjuicer run --videos talk1.mp4 talk2.mp4 --context context.yaml
 ```
 
 ## CLI Commands
@@ -88,7 +90,7 @@ vil run --videos talk1.mp4 talk2.mp4 --context context.yaml
 Transcribe, label, summarize, and render in one command.
 
 ```bash
-vil run \
+clipjuicer run \
   --videos talk1.mp4 talk2.mp4 interview.mp4 \
   --context context.yaml \
   --output ./output
@@ -116,31 +118,31 @@ vil run \
 
 ```bash
 # Process all videos in a folder
-vil run --videos ./recordings/ --context context.yaml
+clipjuicer run --videos ./recordings/ --context context.yaml
 
 # Mix individual files and a directory
-vil run --videos keynote.mp4 --videos ./day2_talks/ --context context.yaml
+clipjuicer run --videos keynote.mp4 --videos ./day2_talks/ --context context.yaml
 
 # Re-render reels after manually editing labels.json
-vil run --videos *.mp4 --context context.yaml \
+clipjuicer run --videos *.mp4 --context context.yaml \
   --skip-transcription --skip-labeling
 
 # Transcribe and label only, no video output
-vil run --videos *.mp4 --context context.yaml \
+clipjuicer run --videos *.mp4 --context context.yaml \
   --skip-reels --no-summaries
 
 # Only render the highlight reel
-vil run --videos *.mp4 --context context.yaml \
+clipjuicer run --videos *.mp4 --context context.yaml \
   --skip-transcription --skip-labeling --labels highlight
 ```
 
 ### `transcribe` — Transcription Only
 
 ```bash
-vil transcribe --videos talk1.mp4 talk2.mp4 --output ./output
+clipjuicer transcribe --videos talk1.mp4 talk2.mp4 --output ./output
 
 # Or point to a folder
-vil transcribe --videos ./recordings/ --output ./output
+clipjuicer transcribe --videos ./recordings/ --output ./output
 ```
 
 Does not require an API key or context file.
@@ -150,7 +152,7 @@ Does not require an API key or context file.
 Requires existing transcripts in the output directory.
 
 ```bash
-vil label --output ./output --context context.yaml
+clipjuicer label --output ./output --context context.yaml
 ```
 
 ### `render` — Rendering Only
@@ -158,11 +160,11 @@ vil label --output ./output --context context.yaml
 Requires existing labels in the output directory.
 
 ```bash
-vil render --output ./output --context context.yaml
-vil render --output ./output --context context.yaml --labels highlight --labels demo
+clipjuicer render --output ./output --context context.yaml
+clipjuicer render --output ./output --context context.yaml --labels highlight --labels demo
 
 # Source videos stored elsewhere + one standalone file per snippet
-vil render --output ./output --context context.yaml \
+clipjuicer render --output ./output --context context.yaml \
   --videos ~/Downloads/interview.mp4 --export-clips
 ```
 
@@ -185,16 +187,16 @@ Meeting tools export a `.vtt` or `.srt` transcript with speaker names. Import it
 to skip Whisper and keep the real names:
 
 ```bash
-vil import-transcript --video interview.mp4 --transcript interview.vtt --output ./output
-vil run --videos interview.mp4 --context context.yaml --skip-transcription
+clipjuicer import-transcript --video interview.mp4 --transcript interview.vtt --output ./output
+clipjuicer run --videos interview.mp4 --context context.yaml --skip-transcription
 ```
 
-`vil run` also picks up a sidecar transcript automatically when it sits next to
+`clipjuicer run` also picks up a sidecar transcript automatically when it sits next to
 the video with the same name (`interview.mp4` + `interview.vtt`).
 
 ### Meeting downloads (Zoom, Teams, Meet)
 
-Pass a whole download folder or `.zip` to `--videos` (or to `vil ingest`). The
+Pass a whole download folder or `.zip` to `--videos` (or to `clipjuicer ingest`). The
 tool groups its files into one recording per meeting:
 
 - **Zoom cloud** (`GMT…_Recording_1920x1080.mp4`, `…_gallery_….mp4`,
@@ -209,13 +211,13 @@ tool groups its files into one recording per meeting:
   `.docx` transcripts are flagged, so download the `.vtt` version instead.
 
 ```bash
-vil run --videos ~/Downloads/zoom_0.zip --context "Customer interviews" --preset interview
+clipjuicer run --videos ~/Downloads/zoom_0.zip --context "Customer interviews" --preset interview
 ```
 
 ### `ingest` — Inspect Inputs (no API key)
 
 ```bash
-vil ingest ~/Downloads/zoom.zip ./teams-export/ notes.vtt --output ./output
+clipjuicer ingest ~/Downloads/zoom.zip ./teams-export/ notes.vtt --output ./output
 ```
 
 `ingest` imports every transcript and writes `output/inputs.json`, which lists,
@@ -229,12 +231,12 @@ These commands let an AI assistant do the labeling and summarizing itself, with
 no `ANTHROPIC_API_KEY`. The skill uses them (see [Use as an AI Skill](#use-as-an-ai-skill)).
 
 ```bash
-vil prepare-labels  --output ./output --context ctx.yaml   # → <stem>/labeling_prompt.md
+clipjuicer prepare-labels  --output ./output --context ctx.yaml   # → <stem>/labeling_prompt.md
 # assistant writes <stem>/labels_draft.json
-vil apply-labels    --output ./output --context ctx.yaml   # validate + repair → labels.json
-vil prepare-summaries --output ./output --context ctx.yaml # → summaries/<label>.prompt.md
+clipjuicer apply-labels    --output ./output --context ctx.yaml   # validate + repair → labels.json
+clipjuicer prepare-summaries --output ./output --context ctx.yaml # → summaries/<label>.prompt.md
 # assistant writes summaries/<label>.md
-vil render --output ./output --context ctx.yaml --export-clips
+clipjuicer render --output ./output --context ctx.yaml --export-clips
 ```
 
 `apply-labels` accepts JSON wrapped in fences and maps unknown label IDs to the
@@ -244,41 +246,41 @@ label, so they never stretch a highlight clip.
 ### `init-context` — Generate Starter Context
 
 ```bash
-vil init-context --preset conference -o context.yaml
+clipjuicer init-context --preset conference -o context.yaml
 ```
 
 Available presets: `conference`, `tutorial`, `interview`, `podcast`, `sales-call`, `event`. See [Presets](#presets) for the labels included in each.
 
 ## Use as an AI Skill
 
-`skill/video-insights/` is an [Agent Skill](https://agentskills.io), the open
+`skill/clipjuicer/` is an [Agent Skill](https://agentskills.io), the open
 `SKILL.md` format that Claude, ChatGPT/Codex and many other agents support.
 In skill mode the host assistant does the labeling and summaries itself, so
 neither an API key nor the Anthropic SDK is needed. The bundled CLI does the
 deterministic steps: input discovery, transcript parsing, validation and ffmpeg.
 
 ```bash
-python tools/build_skill.py            # → dist/video-insights/ and dist/video-insights.zip
+python tools/build_skill.py            # → dist/clipjuicer/ and dist/clipjuicer.zip
 ```
 
 | Where | How to install | What works |
 |-------|----------------|------------|
-| Claude.ai / Claude Desktop | Upload `dist/video-insights.zip` under Settings → Capabilities → Skills (code execution must be on) | Transcript analysis, labels and summaries. Clips only for videos under the 30 MB upload limit |
+| Claude.ai / Claude Desktop | Upload `dist/clipjuicer.zip` under Settings → Capabilities → Skills (code execution must be on) | Transcript analysis, labels and summaries. Clips only for videos under the 30 MB upload limit |
 | Claude Code | `python tools/build_skill.py --install ~/.claude/skills` (or a project's `.claude/skills/`) | Everything, on local files of any size |
 | ChatGPT / Codex | Add the skill folder or zip as described in OpenAI's skills docs (Codex reads a skills folder such as `~/.codex/skills`) | Same as Claude: the desktop app and CLI see local files |
-| Other agents (Cursor, Gemini CLI, Copilot, …) | Copy `dist/video-insights/` into the agent's skills directory | Depends on the agent's shell and file access |
+| Other agents (Cursor, Gemini CLI, Copilot, …) | Copy `dist/clipjuicer/` into the agent's skills directory | Depends on the agent's shell and file access |
 
 Things to know:
 
 - **Large videos.** Meeting videos rarely fit chat upload limits. In web chats
-  the skill works from the transcript and returns a clip table plus a `vil render`
+  the skill works from the transcript and returns a clip table plus a `clipjuicer render`
   command for the user to run locally. Local agents render directly.
 - **ffmpeg** must be present to render. `scripts/setup.sh` checks for it and
   installs the Python dependencies (`click pydantic pyyaml rich pillow`).
 - **No transcript** means Whisper (`pip install faster-whisper`), which is only
   practical in local agents.
-- The skill's `scripts/vil` runs the bundled sources (`lib/src`) and falls back
-  to an installed `vil`.
+- The skill's `scripts/clipjuicer` runs the bundled sources (`lib/src`) and falls back
+  to an installed `clipjuicer`.
 
 ## Providing Context
 
@@ -289,7 +291,7 @@ The `--context` flag accepts three formats, auto-detected by the tool:
 Pass a description string directly. Requires `--preset` to supply labels.
 
 ```bash
-vil run --videos *.mp4 \
+clipjuicer run --videos *.mp4 \
   --context "Sales calls from Q1 2025. Focus on objection handling." \
   --preset sales-call
 ```
@@ -299,7 +301,7 @@ vil run --videos *.mp4 \
 Point to a `.md` or `.txt` file containing your project description. Requires `--preset` to supply labels. This is ideal when you have detailed notes about the videos.
 
 ```bash
-vil run --videos *.mp4 \
+clipjuicer run --videos *.mp4 \
   --context project-notes.md \
   --preset conference
 ```
@@ -309,10 +311,10 @@ vil run --videos *.mp4 \
 A `.yaml` or `.yml` file that includes both the project description and a custom label taxonomy. No `--preset` needed — labels are defined in the file.
 
 ```bash
-vil run --videos *.mp4 --context context.yaml
+clipjuicer run --videos *.mp4 --context context.yaml
 ```
 
-Use `vil init-context --preset conference` to generate a starter YAML.
+Use `clipjuicer init-context --preset conference` to generate a starter YAML.
 
 ### When to use which
 
@@ -549,7 +551,7 @@ The Whisper model is loaded once and reused across videos.
 To enable speaker diarization, install the optional dependency and set a HuggingFace token:
 
 ```bash
-pip install "video-insights-labeling[diarization]"
+pip install "clipjuicer[diarization]"
 export HF_TOKEN=hf_...
 ```
 
@@ -611,7 +613,7 @@ src/
     bundles.py                # Recording discovery: Zoom/Teams downloads, zips, pairing
     subtitles.py              # .vtt/.srt transcript import
     captions.py               # Burned-in headlines and subtitles
-skill/video-insights/         # Agent Skill: SKILL.md, references/, scripts/
+skill/clipjuicer/         # Agent Skill: SKILL.md, references/, scripts/
 tools/build_skill.py          # Packages the skill with the sources into dist/
 tests/                        # pytest: bundle discovery, agent-mode labels
   utils/

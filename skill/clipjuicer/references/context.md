@@ -24,7 +24,7 @@ Pass it the same way to every command (`--context …` plus `--preset …` when 
 
 Use YAML when the user has their own themes, such as research-synthesis codes ("pain
 point", "workaround", "feature request"), or when speaker roles matter.
-Generate a starter file with `vil init-context --preset interview -o context.yaml` and edit it:
+Generate a starter file with `clipjuicer init-context --preset interview -o context.yaml` and edit it:
 
 ```yaml
 project_name: "Onboarding research — Nov 2024"
@@ -37,7 +37,7 @@ goals:
 language: "en"
 notes: "Interviewees are admins at mid-size companies."
 
-speakers:                      # use the exact names printed by `vil ingest`
+speakers:                      # use the exact names printed by `clipjuicer ingest`
   - id: "Jane Doe"
     name: "Jane Doe"
     role: interviewer          # interviewer lines are shown in amber in captions
