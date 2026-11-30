@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Package the video-insights Agent Skill.
+"""Package the clipjuicer Agent Skill.
 
-Copies skill/video-insights/ plus the Python sources (src/ → lib/src/) into
-dist/video-insights/ and zips it as dist/video-insights.zip, ready to upload
+Copies skill/clipjuicer/ plus the Python sources (src/ → lib/src/) into
+dist/clipjuicer/ and zips it as dist/clipjuicer.zip, ready to upload
 (Claude.ai: Settings → Capabilities → Skills; ChatGPT: Skills) or to copy into
 ~/.claude/skills/, ~/.codex/skills/, .agents/skills/ etc.
 
@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL_NAME = "video-insights"
+SKILL_NAME = "clipjuicer"
 SKILL_SRC = ROOT / "skill" / SKILL_NAME
 DIST = ROOT / "dist"
 

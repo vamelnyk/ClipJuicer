@@ -1,4 +1,4 @@
-"""CLI entry point for Video Insights Labeling tool."""
+"""CLI entry point for ClipJuicer tool."""
 
 import logging
 import sys
@@ -33,7 +33,7 @@ from src.utils.files import (
 from src.utils.timestamps import format_duration_human
 
 console = Console(stderr=True)
-logger = logging.getLogger("vil")
+logger = logging.getLogger("clipjuicer")
 
 # ── Logging setup ─────────────────────────────────────────────────────────────
 
@@ -145,9 +145,9 @@ def validate_startup(
 
 
 @click.group()
-@click.version_option(version="0.1.0", prog_name="video-insights-labeling")
+@click.version_option(version="0.1.0", prog_name="clipjuicer")
 def cli():
-    """Video Insights Labeling — transcribe, label, summarize, and render video reels."""
+    """ClipJuicer — transcribe, label, summarize, and render video reels."""
     pass
 
 
@@ -623,7 +623,7 @@ def import_transcript(video: str, transcript: str, output_dir: str) -> None:
     """Import a meeting transcript (.vtt/.srt) instead of running Whisper.
 
     Speaker names in the file (e.g. "Jane Doe: ...") are kept. Afterwards, run
-    `vil run ... --skip-transcription` or `vil label`.
+    `clipjuicer run ... --skip-transcription` or `clipjuicer label`.
     """
     out = Path(output_dir)
     settings = load_settings()
@@ -713,7 +713,7 @@ def ingest(inputs: tuple[str, ...], output_dir: str, force: bool) -> None:
     if pending:
         log_warn(
             f"{len(pending)} recording(s) have no transcript. Run Whisper on them with "
-            f"`vil transcribe --videos <video> --output {out}` (needs faster-whisper), "
+            f"`clipjuicer transcribe --videos <video> --output {out}` (needs faster-whisper), "
             "or export the transcript from the meeting tool."
         )
 
@@ -727,7 +727,7 @@ def prepare_labels(output_dir: str, context_input: str, preset: str | None, vide
     """Write a labeling prompt per recording for the host AI (no API key).
 
     The assistant reads <stem>/labeling_prompt.md and writes
-    <stem>/labels_draft.json; then run `vil apply-labels`.
+    <stem>/labels_draft.json; then run `clipjuicer apply-labels`.
     """
     from src.agent_mode import LABELING_PROMPT, LABELS_DRAFT, build_labeling_prompt
     from src.pipeline.transcription import load_transcript
@@ -750,7 +750,7 @@ def prepare_labels(output_dir: str, context_input: str, preset: str | None, vide
         written.append((stem_dir / LABELING_PROMPT, len(prompt)))
 
     if not written:
-        log_error(f"No transcripts in {out} — run `vil ingest` first")
+        log_error(f"No transcripts in {out} — run `clipjuicer ingest` first")
         sys.exit(1)
     for path, size in written:
         click.echo(f"{path}\t~{size // 4:,} tokens")
@@ -801,7 +801,7 @@ def apply_labels(output_dir: str, context_input: str, preset: str | None, videos
                 )
 
     if not applied and not failed:
-        log_error(f"No {LABELS_DRAFT} files found in {out} — run `vil prepare-labels` and label first")
+        log_error(f"No {LABELS_DRAFT} files found in {out} — run `clipjuicer prepare-labels` and label first")
         sys.exit(1)
     if failed:
         sys.exit(1)
@@ -828,7 +828,7 @@ def prepare_summaries(output_dir: str, context_input: str, preset: str | None, l
         if (stem_dir / "labels.json").exists():
             by_video[stem_dir.name] = load_labels(stem_dir / "labels.json")
     if not by_video:
-        log_error(f"No labels.json in {out} — run `vil apply-labels` first")
+        log_error(f"No labels.json in {out} — run `clipjuicer apply-labels` first")
         sys.exit(1)
 
     for lbl in ctx.output_labels():
@@ -899,7 +899,7 @@ def init_context(output: str, preset: str | None) -> None:
     preset_msg = f" (preset: {preset})" if preset else ""
     click.echo(f"Created {out}{preset_msg}")
     click.echo("Edit the file to match your project, then run:")
-    click.echo(f"  vil run --videos <files> --context {out}")
+    click.echo(f"  clipjuicer run --videos <files> --context {out}")
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -923,7 +923,7 @@ def _resolve_run_inputs(inputs: tuple[str, ...], out: Path) -> tuple[list[Path],
     for rec in discover_recordings(bundled, out / "inputs") if bundled else []:
         if rec.video is None:
             if rec.transcript or rec.audio:
-                log_warn(f"{rec.stem} — no video, skipped by `run` (use `vil ingest` for transcript-only analysis)")
+                log_warn(f"{rec.stem} — no video, skipped by `run` (use `clipjuicer ingest` for transcript-only analysis)")
             continue
         videos.append(rec.video)
         if rec.transcript:
@@ -937,7 +937,7 @@ def _find_source_video(stem: str, out: Path, videos: tuple[str, ...] = ()) -> Pa
     """Locate the source video for an output folder stem.
 
     Looks in the explicit --videos inputs first, then in `inputs.json` written
-    by `vil ingest`, then next to the output dir and in the current directory.
+    by `clipjuicer ingest`, then next to the output dir and in the current directory.
     """
     from src.agent_mode import read_inputs_manifest
 
