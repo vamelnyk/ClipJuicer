@@ -1,37 +1,18 @@
 # ClipJuicer
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+    <img alt="A 58-minute recording timeline with four highlighted insights routed through clipjuicer into video clips, a highlight reel and summaries" src="docs/assets/hero-light.svg" width="680">
+  </picture>
+</p>
+
 Squeeze the juice out of your recordings. Give ClipJuicer meeting, interview, talk or
 podcast recordings (or just their transcripts), and you get back:
 
 - **Labels**: every moment tagged with your themes (insight, pain point, demo, …)
 - **Summaries**: one markdown write-up per label, with quotes and timestamps
 - **Clips and reels**: the best moments cut out, optionally with headline and subtitles
-
-```
-       1h Zoom   Teams dl   transcript
-     ┌──────┐   ┌──────┐   ┌──────┐
-     │ >1h  │   │ >45m │   │ .vtt │
-     │ .mp4 │   │ .zip │   │"...."│
-     └──┬───┘   └──┬───┘   └──┬───┘
-        └──────────┼──────────┘
-                   ▼
-        ╔═════════════════════╗
-        ║   ┌─────────────┐   ║
-        ║   │▓▓▓▓▓▓▓▓▓▓▓▓▓│   ║==o   <- pull lever:
-        ║   │░░ SQUEEZE ░░│   ║         $ clipjuicer run
-        ║   └──────┬──────┘   ║
-        ╚══════════╪══════════╝
-                   │  transcribe → label → summarize → render
-                   ▼
-            ·  drip · drip · drip  ·
-   ┌─────────┐ ┌─────────┐ ┌─────────┐   ┌──────────────┐
-   │≈≈≈≈≈≈≈≈≈│ │≈≈≈≈≈≈≈≈≈│ │≈≈≈≈≈≈≈≈≈│   │ ░▒░▒░▒░▒░▒░▒ │
-   │  clips  │ │summaries│ │  reels  │   │ pulp bin:    │
-   │  *.mp4  │ │  *.md   │ │  *.mp4  │   │  off_topic,  │
-   │ 0:12-42 │ │ quotes! │ │ 1/label │   │  "um, uh..." │
-   └─────────┘ └─────────┘ └─────────┘   └──────────────┘
-      100% fresh-squeezed insight · zero small talk added
-```
 
 ## Choose your path
 
