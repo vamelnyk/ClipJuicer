@@ -147,7 +147,27 @@ def validate_startup(
 @click.group()
 @click.version_option(version="0.1.0", prog_name="clipjuicer")
 def cli():
-    """ClipJuicer — transcribe, label, summarize, and render video reels."""
+    """ClipJuicer: squeeze recordings into labeled insights, summaries and video clips.
+
+    \b
+      00:00 ──────────────────────── 1h Zoom call ───────────────────── 58:12
+      ······ ········· █████ ··········· ████ ········ █████ ······ ███ ···
+                     insight 1         insight 2     insight 3   insight 4
+                         │                 │             │           │
+                         └────────┐   ┌────┘             │           │
+                                  │   │   ┌──────────────┘           │
+                                  │   │   │   ┌──────────────────────┘
+                               ┌──┴───┴───┴───┴──┐
+                               │   clipjuicer    │  58m12s → 3m47s
+                               │ label·sum·render│  6.5% juice · 0 g small talk
+                               └──┬─────┬─────┬──┘
+                 ┌────────────────┘     │     └──────────────────┐
+      ┌─────┐┌───┴─┐┌─────┐  ╔══════════╧════════════╗     ┌─────┴─────┐
+      │  ▶  ││  ▶  ││  ▶  │  ║ ▶  ████ ████ ████ ███ ║     │ # insights│
+      └─────┘└─────┘└─────┘  ╚═══════════════════════╝     │ > "quote" │
+                                                           └───────────┘
+      clips: 1 per insight    reel: 3m47s to watch          summaries .md
+    """
     pass
 
 

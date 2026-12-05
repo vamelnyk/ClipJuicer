@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 290" width="680" height="290" role="img" aria-labelledby="t d">
+<title id="t">ClipJuicer</title><desc id="d">A 58-minute recording timeline with four highlighted insights routed through clipjuicer into video clips, a highlight reel and summaries.</desc>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#73726C">
+<text x="40" y="28">00:00</text><text x="640" y="28" text-anchor="end">58:12</text>
+<text x="131" y="28" text-anchor="middle" fill="#854F0B">insight 1</text>
+<text x="256" y="28" text-anchor="middle" fill="#854F0B">insight 2</text>
+<text x="399" y="28" text-anchor="middle" fill="#854F0B">insight 3</text>
+<text x="522" y="28" text-anchor="middle" fill="#854F0B">insight 4</text>
+</g>
+<g fill="#B4B2A9" opacity="0.55"><rect x="40" y="40" width="30" height="24" rx="2"/><rect x="72" y="40" width="46" height="24" rx="2"/><rect x="144" y="40" width="60" height="24" rx="2"/><rect x="206" y="40" width="34" height="24" rx="2"/><rect x="272" y="40" width="70" height="24" rx="2"/><rect x="344" y="40" width="40" height="24" rx="2"/><rect x="414" y="40" width="54" height="24" rx="2"/><rect x="470" y="40" width="38" height="24" rx="2"/><rect x="536" y="40" width="48" height="24" rx="2"/><rect x="586" y="40" width="54" height="24" rx="2"/></g>
+<g fill="#EF9F27"><rect x="120" y="40" width="22" height="24" rx="2"/><rect x="242" y="40" width="28" height="24" rx="2"/><rect x="386" y="40" width="26" height="24" rx="2"/><rect x="510" y="40" width="24" height="24" rx="2"/></g>
+<g fill="none" stroke="#0F6E56" stroke-width="2" stroke-linejoin="round"><path d="M131 64V104H290V120"/><path d="M256 64V96H320V120"/><path d="M399 64V96H360V120"/><path d="M522 64V104H390V120"/><path d="M260 172V188H149V206"/><path d="M380 172V206"/><path d="M430 172V188H581V206"/></g>
+<g fill="#0F6E56"><circle cx="131" cy="68" r="3"/><circle cx="256" cy="68" r="3"/><circle cx="399" cy="68" r="3"/><circle cx="522" cy="68" r="3"/></g>
+<g stroke="#888780" stroke-width="2"><path d="M240 120V114M260 120V114M410 120V114M430 120V114"/></g>
+<rect x="220" y="120" width="220" height="52" rx="4" fill="#2C2C2A"/>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle"><text x="330" y="142" font-size="15" font-weight="600" fill="#FAEEDA">clipjuicer</text><text x="330" y="161" font-size="12" fill="#B4B2A9">label · summarize · render</text></g>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"><text x="460" y="142" font-size="14" font-weight="600" fill="#3D3D3A">58m12s → 3m47s</text><text x="460" y="161" font-size="12" fill="#73726C">6.5% juice, no small talk</text></g>
+<g fill="#EF9F27"><rect x="60" y="206" width="40" height="30" rx="3"/><rect x="106" y="206" width="40" height="30" rx="3"/><rect x="152" y="206" width="40" height="30" rx="3"/><rect x="198" y="206" width="40" height="30" rx="3"/></g>
+<g fill="#412402"><path d="M74 214L86 221L74 228Z"/><path d="M120 214L132 221L120 228Z"/><path d="M166 214L178 221L166 228Z"/><path d="M212 214L224 221L212 228Z"/></g>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11" fill="#412402" text-anchor="end"><text x="97" y="233">1</text><text x="143" y="233">2</text><text x="189" y="233">3</text><text x="235" y="233">4</text></g>
+<rect x="290" y="206" width="180" height="42" rx="4" fill="#2C2C2A"/>
+<path fill="#888780" d="M298 209h6v4h-6zM314 209h6v4h-6zM330 209h6v4h-6zM346 209h6v4h-6zM362 209h6v4h-6zM378 209h6v4h-6zM394 209h6v4h-6zM410 209h6v4h-6zM426 209h6v4h-6zM442 209h6v4h-6zM458 209h6v4h-6zM298 241h6v4h-6zM314 241h6v4h-6zM330 241h6v4h-6zM346 241h6v4h-6zM362 241h6v4h-6zM378 241h6v4h-6zM394 241h6v4h-6zM410 241h6v4h-6zM426 241h6v4h-6zM442 241h6v4h-6zM458 241h6v4h-6z"/>
+<g fill="#EF9F27"><rect x="298" y="216" width="38" height="22"/><rect x="339" y="216" width="39" height="22"/><rect x="381" y="216" width="39" height="22"/><rect x="423" y="216" width="39" height="22"/></g>
+<circle cx="380" cy="227" r="14" fill="#2C2C2A" opacity="0.85"/><path d="M375 219L388 227L375 235Z" fill="#FAEEDA"/>
+<path d="M560 206H592L602 216V248H560Z" fill="none" stroke="#5F5E5A" stroke-width="1.5"/><path d="M567 222H590M567 230H594M567 238H584" stroke="#5F5E5A" stroke-width="1.5"/>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#73726C" text-anchor="middle"><text x="149" y="262">clips, one per insight</text><text x="380" y="270">highlight reel, ready to watch</text><text x="581" y="270">summaries</text></g>
+</svg>
