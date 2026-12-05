@@ -11,7 +11,7 @@ For the short version, see [Quick start: AI skill](../README.md#quick-start-ai-s
 ## Build
 
 ```bash
-git clone https://github.com/vamelnyk/VideoInsightsLabeling && cd VideoInsightsLabeling
+git clone https://github.com/vamelnyk/ClipJuicer && cd ClipJuicer
 python tools/build_skill.py          # → dist/clipjuicer/ and dist/clipjuicer.zip
 ```
 

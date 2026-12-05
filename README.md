@@ -26,7 +26,7 @@ podcast recordings (or just their transcripts), and you get back:
 Needs Python 3.10+ and [FFmpeg](https://ffmpeg.org/download.html) 6+ (with `ffprobe`).
 
 ```bash
-git clone https://github.com/vamelnyk/VideoInsightsLabeling && cd VideoInsightsLabeling
+git clone https://github.com/vamelnyk/ClipJuicer && cd ClipJuicer
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[captions]"          # installs `clipjuicer` (alias `cj`)
 export ANTHROPIC_API_KEY=sk-ant-...
@@ -49,7 +49,7 @@ Results land in `./output/`. → [All commands and flags](docs/cli.md)
 ## Quick start: AI skill
 
 ```bash
-git clone https://github.com/vamelnyk/VideoInsightsLabeling && cd VideoInsightsLabeling
+git clone https://github.com/vamelnyk/ClipJuicer && cd ClipJuicer
 python tools/build_skill.py           # → dist/clipjuicer.zip
 ```
 
